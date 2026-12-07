@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Субтитри</title>
+<style>
+  body{font:17px/1.45 -apple-system,system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px 18px 48px;color:#111}
+  h1{font-size:24px;margin:0 0 14px}
+  p{margin:0 0 14px;color:#555}
+  input,button,progress,video{width:100%;box-sizing:border-box}
+  button,.pick{display:block;padding:15px;border:0;border-radius:12px;background:#111;color:#fff;font-size:17px;text-align:center;margin-top:12px}
+  button:disabled{opacity:.35}
+  .pick input{display:none}
+  #words{margin-top:16px}
+  #words input{font-size:17px;padding:10px 12px;margin-top:6px;border:1px solid #ccc;border-radius:10px}
+  progress{height:12px;margin:18px 0 6px}
+  #status{margin-top:12px}
+  video.preview{margin:18px 0 0;border-radius:12px;max-height:65vh;background:#000}
+  [hidden]{display:none!important}
+</style>
+<h1>Субтитри</h1>
+<label class="pick" id="pick">Вибрати відео<input id="file" type="file" accept="video/*"></label>
+<div id="status"></div>
+<progress id="bar" max="1" value="0" hidden></progress>
+<div id="edit" hidden>
+  <p style="margin-top:16px">Перевір слова. Якщо щось не так, виправ. Порожнє поле прибирає субтитр.</p>
+  <div id="words"></div>
+  <button id="go">Накласти субтитри</button>
+</div>
+<video class="preview" id="preview" controls playsinline hidden></video>
+<button id="save" hidden>Зберегти відео</button>
+<script type="module">
+import {Input,Output,Conversion,ALL_FORMATS,BlobSource,BufferTarget,Mp4OutputFormat,canEncodeVideo} from './mediabunny.min.mjs';
+const API='https://subs.204.168.166.38.sslip.io/transcribe';
+const $=id=>document.getElementById(id);
+const status=t=>$('status').textContent=t;
+
+// The secret travels only in the link (#k=...), which is never sent to GitHub.
+const fromLink=new URLSearchParams(location.hash.slice(1)).get('k');
+if(fromLink)localStorage.setItem('subsKey',fromLink);
+const KEY=fromLink||localStorage.getItem('subsKey');
+if(!KEY){$('pick').hidden=true;status('Відкрий сторінку за посиланням, яке тобі надіслали.');}
+
+const openInput=file=>new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
+
+async function transcribe(file){
+  const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
+  const conversion=await Conversion.init({input:openInput(file),output,video:{discard:true}});
+  if(!conversion.isValid)throw new Error('У відео немає звуку');
+  await conversion.execute();
+  const form=new FormData();
+  form.append('model_id','scribe_v2');
+  form.append('timestamps_granularity','word');
+  form.append('tag_audio_events','false');
+  form.append('file',new Blob([output.target.buffer],{type:'audio/mp4'}),'audio.m4a');
+  const res=await fetch(API,{method:'POST',headers:{'X-Subs-Token':KEY},body:form});
+  if(res.status===403)throw new Error('Посилання не підходить');
+  if(res.status===413)throw new Error('Відео задовге');
+  if(!res.ok)throw new Error('Не вдалося розпізнати мову ('+res.status+')');
+  return (await res.json()).words.filter(w=>w.type==='word');
+}
+
+// One word at a time; one and two letter words stay with the next word.
+function captions(words){
+  const chunks=[];let hold=[];
+  for(const w of words){
+    hold.push(w);
+    if(w.text.replace(/[.,:!?]/g,'').length>2||/[.,:!?]$/.test(w.text)){chunks.push(hold);hold=[];}
+  }
+  if(hold.length)chunks.push(hold);
+  return chunks.map((c,i)=>{
+    const last=c[c.length-1].end,next=chunks[i+1]?.[0].start;
+    return {text:c.map(w=>w.text).join(' ').replace(/[.,:]+$/,''),start:c[0].start,
+            end:next!==undefined&&next-last<0.6?next:last+0.35};
+  });
+}
+
+async function openPlayer(file){
+  const v=document.createElement('video');
+  Object.assign(v,{muted:true,playsInline:true,preload:'auto',src:URL.createObjectURL(file)});
+  v.style.cssText='position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01';
+  document.body.append(v);
+  await v.play();v.pause();   // iPhone loads frames only after playback has started once
+  return v;
+}
+const seek=(v,t)=>new Promise(ok=>{
+  const timer=setTimeout(ok,3000);
+  v.onseeked=()=>{clearTimeout(timer);ok();};
+  v.currentTime=t;
+});
+
+async function render(file,caps,onProgress){
+  const font=new FontFace('TikTok Sans','url(TikTokSans.ttf)',{weight:'300 900'});
+  document.fonts.add(await font.load());
+  const input=openInput(file);
+  const track=await input.getPrimaryVideoTrack();
+  const sw=await track.getDisplayWidth(),sh=await track.getDisplayHeight();
+  const k=Math.min(1,1080/Math.min(sw,sh)),even=n=>Math.round(n/2)*2;
+  const W=even(sw*k),H=even(sh*k),unit=Math.min(W,H)/1080;
+  if(!self.VideoEncoder||!await canEncodeVideo('avc',{width:W,height:H}))
+    throw new Error('Цей браузер не вміє зберігати відео. Онови iPhone або відкрий у Safari.');
+  const canvas=new OffscreenCanvas(W,H),ctx=canvas.getContext('2d');
+  // HDR (iPhone default): take frames from the browser's own video player, which converts
+  // to standard colour the way it displays the original. The raw decoder in Safari does not.
+  const hdr=(await track.getColorSpace()).transfer==='hlg';
+  const player=hdr?await openPlayer(file):null;
+  const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
+  try{
+    const conversion=await Conversion.init({input,output,video:{
+      width:W,height:H,fit:'contain',codec:'avc',bitrate:7e6,forceTranscode:true,
+      processedWidth:W,processedHeight:H,
+      process:async sample=>{
+        if(player){await seek(player,sample.timestamp+0.005);ctx.drawImage(player,0,0,W,H);}
+        else sample.draw(ctx,0,0,W,H);
+        const t=sample.timestamp+0.001,c=caps.find(c=>t>=c.start&&t<c.end);
+        if(c&&c.text){
+          const font=px=>ctx.font=`700 ${px}px "TikTok Sans"`;
+          let px=64*unit;font(px);
+          const wide=ctx.measureText(c.text).width;
+          if(wide>W*0.9)font(px*=W*0.9/wide);
+          ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+          ctx.lineWidth=px*0.156;ctx.strokeStyle='#000';ctx.fillStyle='#fff';
+          ctx.strokeText(c.text,W/2,H*0.805);ctx.fillText(c.text,W/2,H*0.805);
+        }
+        return canvas;
+      }}});
+    if(!conversion.isValid||conversion.discardedTracks.length)throw new Error('Це відео не вдається обробити');
+    conversion.onProgress=onProgress;
+    await conversion.execute();
+  }finally{
+    if(player){player.remove();URL.revokeObjectURL(player.src);}
+  }
+  return new Blob([output.target.buffer],{type:'video/mp4'});
+}
+
+let file,caps,result,busy=false;
+async function work(fn){
+  busy=true;$('file').disabled=$('go').disabled=true;
+  let lock;try{lock=await navigator.wakeLock?.request('screen');}catch{}
+  try{await fn();}
+  catch(e){console.error(e);status('Не вийшло: '+(e.message||e));}
+  finally{busy=false;lock?.release();$('file').disabled=$('go').disabled=false;$('bar').hidden=true;}
+}
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault();});
+
+$('file').onchange=()=>work(async()=>{
+  file=$('file').files[0];if(!file)return;
+  $('edit').hidden=$('preview').hidden=$('save').hidden=true;
+  status('Розпізнаю слова…');
+  caps=captions(await transcribe(file));
+  if(!caps.length)throw new Error('У відео не чути слів');
+  $('words').replaceChildren(...caps.map(c=>{
+    const i=document.createElement('input');i.value=c.text;i.oninput=()=>c.text=i.value.trim();return i;
+  }));
+  $('edit').hidden=false;status('');
+});
+
+$('go').onclick=()=>work(async()=>{
+  $('preview').hidden=$('save').hidden=true;
+  $('bar').hidden=false;$('bar').value=0;
+  $('status').scrollIntoView({behavior:'smooth',block:'center'});
+  status('Накладаю субтитри. Це кілька хвилин, не закривай сторінку.');
+  const blob=await render(file,caps,p=>{$('bar').value=p;status('Накладаю субтитри: '+Math.round(p*100)+'%. Не закривай сторінку.');});
+  result=new File([blob],(file.name.replace(/\.\w+$/,'')||'video')+'_subs.mp4',{type:'video/mp4'});
+  $('preview').src=URL.createObjectURL(result);
+  $('preview').hidden=$('save').hidden=false;
+  status('Готово');
+});
+
+$('save').onclick=async()=>{
+  if(navigator.canShare?.({files:[result]})){try{await navigator.share({files:[result]});return;}catch(e){if(e.name==='AbortError')return;}}
+  const a=document.createElement('a');a.href=$('preview').src;a.download=result.name;a.click();
+};
+</script>
+</html>
