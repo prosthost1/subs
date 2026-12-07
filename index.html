@@ -22,6 +22,8 @@
   #start p{color:#a1a1aa;max-width:300px}
   #pick{margin-top:14px;max-width:320px}
   input[type=file]{display:none}
+  #login{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;margin-top:14px}
+  #pass{font:inherit;padding:14px;border-radius:14px;border:1px solid #3f3f46;background:#1c1c1f;color:#fff;text-align:center}
 
   #editor{flex:1;min-height:0;display:flex;flex-direction:column}
   header{display:flex;justify-content:space-between;align-items:center;padding:6px 6px}
@@ -78,7 +80,11 @@
   <section id="start">
     <h1>Субтитри</h1>
     <p id="intro">Вибери відео, і я підпишу все, що в ньому кажуть.</p>
-    <label class="primary" id="pick">Вибрати відео<input id="file" type="file" accept="video/*"></label>
+    <form id="login" hidden>
+      <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password" autocapitalize="off" required>
+      <button class="primary">Увійти</button>
+    </form>
+    <label class="primary" id="pick" hidden>Вибрати відео<input id="file" type="file" accept="video/*"></label>
   </section>
 
   <section id="editor" hidden>
@@ -122,11 +128,19 @@ const API='https://subs.204.168.166.38.sslip.io/transcribe';
 const $=id=>document.getElementById(id);
 const status=t=>$('status').textContent=t;
 
-// The secret travels only in the link (#k=...), which is never sent to GitHub.
-const fromLink=new URLSearchParams(location.hash.slice(1)).get('k');
-if(fromLink)localStorage.setItem('subsKey',fromLink);
-const KEY=fromLink||localStorage.getItem('subsKey');
-if(!KEY){$('pick').hidden=true;$('intro').textContent='Відкрий сторінку за посиланням, яке тобі надіслали.';}
+// The password is checked by the server; it is not written anywhere in this page.
+let password=localStorage.getItem('subsPass')||'';
+const headers=()=>({'X-Subs-Token':encodeURIComponent(password)});
+function askPassword(message){
+  password='';localStorage.removeItem('subsPass');
+  $('pick').hidden=true;$('login').hidden=false;
+  $('intro').textContent=message||'Введи пароль, щоб увійти.';
+  ['start','editor','done'].forEach(id=>$(id).hidden=id!=='start');
+}
+function welcome(){
+  $('login').hidden=true;$('pick').hidden=false;
+  $('intro').textContent='Вибери відео, і я підпишу все, що в ньому кажуть.';
+}
 
 const openInput=file=>new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
 
@@ -140,8 +154,8 @@ async function transcribe(file){
   form.append('timestamps_granularity','word');
   form.append('tag_audio_events','false');
   form.append('file',new Blob([output.target.buffer],{type:'audio/mp4'}),'audio.m4a');
-  const res=await fetch(API,{method:'POST',headers:{'X-Subs-Token':KEY},body:form});
-  if(res.status===403)throw new Error('Посилання не підходить');
+  const res=await fetch(API,{method:'POST',headers:headers(),body:form});
+  if(res.status===403){askPassword();throw new Error('Увійди ще раз');}
   if(res.status===413)throw new Error('Відео задовге');
   if(!res.ok)throw new Error('Не вдалося розпізнати мову ('+res.status+')');
   return (await res.json()).words.filter(w=>w.type==='word');
@@ -349,6 +363,17 @@ async function recognise(){
   }
 }
 $('retry').onclick=recognise;
+
+$('login').onsubmit=async e=>{
+  e.preventDefault();
+  password=$('pass').value.trim();
+  try{
+    const res=await fetch(API.replace('transcribe','check'),{method:'POST',headers:headers()});
+    if(!res.ok){askPassword('Неправильний пароль.');return;}
+  }catch{askPassword('Немає зв’язку. Спробуй ще раз.');return;}
+  localStorage.setItem('subsPass',password);$('pass').value='';welcome();
+};
+password?welcome():askPassword();
 
 $('file').onchange=()=>{
   const f=$('file').files[0];$('file').value='';
