@@ -20,6 +20,7 @@
   #start{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
   #start h1{font-size:30px}
   #start p{color:#a1a1aa;max-width:300px}
+  #start p:empty{display:none}
   #pick{margin-top:14px;max-width:320px}
   input[type=file]{display:none}
   #login{width:100%;max-width:320px;display:flex;flex-direction:column;gap:10px;margin-top:14px}
@@ -79,7 +80,7 @@
 <main>
   <section id="start">
     <h1>Субтитри</h1>
-    <p id="intro">Вибери відео, і я підпишу все, що в ньому кажуть.</p>
+    <p id="intro"></p>
     <form id="login" hidden>
       <input id="pass" type="password" placeholder="Пароль" autocomplete="current-password" autocapitalize="off" required>
       <button class="primary">Увійти</button>
@@ -134,12 +135,12 @@ const headers=()=>({'X-Subs-Token':encodeURIComponent(password)});
 function askPassword(message){
   password='';localStorage.removeItem('subsPass');
   $('pick').hidden=true;$('login').hidden=false;
-  $('intro').textContent=message||'Введи пароль, щоб увійти.';
+  $('intro').textContent=message||'';
   ['start','editor','done'].forEach(id=>$(id).hidden=id!=='start');
 }
 function welcome(){
   $('login').hidden=true;$('pick').hidden=false;
-  $('intro').textContent='Вибери відео, і я підпишу все, що в ньому кажуть.';
+  $('intro').textContent='';
 }
 
 const openInput=file=>new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
