@@ -1,36 +1,121 @@
 <!doctype html>
 <html lang="uk">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0f0f10">
 <title>Субтитри</title>
 <style>
-  body{font:17px/1.45 -apple-system,system-ui,sans-serif;max-width:480px;margin:0 auto;padding:24px 18px 48px;color:#111}
-  h1{font-size:24px;margin:0 0 14px}
-  p{margin:0 0 14px;color:#555}
-  input,button,progress,video{width:100%;box-sizing:border-box}
-  button,.pick{display:block;padding:15px;border:0;border-radius:12px;background:#111;color:#fff;font-size:17px;text-align:center;margin-top:12px}
-  button:disabled{opacity:.35}
-  .pick input{display:none}
-  #words{margin-top:16px}
-  #words input{font-size:17px;padding:10px 12px;margin-top:6px;border:1px solid #ccc;border-radius:10px}
-  progress{height:12px;margin:18px 0 6px}
-  #status{margin-top:12px}
-  video.preview{margin:18px 0 0;border-radius:12px;max-height:65vh;background:#000}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#0f0f10;color:#f4f4f5;font:16px/1.4 -apple-system,system-ui,sans-serif}
+  button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   [hidden]{display:none!important}
+  main{height:100vh;height:100dvh;max-width:980px;margin:0 auto;display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .primary{display:block;width:100%;padding:15px;border-radius:14px;background:#fe2c55;color:#fff;font-weight:600;text-align:center}
+  .primary:disabled{opacity:.4}
+  .link{color:#a1a1aa;padding:6px 10px}
+
+  #start{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+  #start h1{font-size:30px}
+  #start p{color:#a1a1aa;max-width:300px}
+  #pick{margin-top:14px;max-width:320px}
+  input[type=file]{display:none}
+
+  #editor{flex:1;min-height:0;display:flex;flex-direction:column}
+  header{display:flex;justify-content:space-between;align-items:center;padding:6px 6px}
+  .work{flex:1;min-height:0;display:flex;flex-direction:column}
+  .left{display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 14px}
+  #stage{position:relative;border-radius:14px;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none}
+  #video,#overlay{position:absolute;inset:0;width:100%;height:100%;display:block}
+  #overlay{cursor:grab}
+  #playicon{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;
+    background:#0008;pointer-events:none;display:flex;align-items:center;justify-content:center}
+  #playicon::after{content:"";margin-left:5px;border:11px solid transparent;border-left-color:#fff;border-right:0;border-left-width:18px}
+  #seek{width:100%;max-width:340px;accent-color:#fff}
+  #busy{position:absolute;inset:0;background:#000c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;text-align:center}
+  #percent{font-size:40px;font-weight:700}
+  #bar{width:80%;height:6px;border-radius:3px;background:#fff3;overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:#fe2c55}
+
+  .right{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 14px 0}
+  nav{display:flex;background:#1c1c1f;border-radius:12px;padding:3px}
+  nav button{flex:1;padding:8px;border-radius:10px;color:#a1a1aa}
+  nav button.on{background:#3f3f46;color:#fff}
+  .panel{flex:1;min-height:0;overflow-y:auto;padding:12px 0}
+  #status{color:#a1a1aa;text-align:center;padding:8px 0}
+  #retry{margin:0 auto;display:block;text-decoration:underline}
+  #words{display:flex;flex-wrap:wrap;gap:7px;align-content:flex-start}
+  #words span{padding:7px 11px;border-radius:9px;background:#1c1c1f;outline:none;min-width:34px;
+    -webkit-user-select:text;user-select:text}
+  #words span.now{background:#3f3f46}
+  #words span:focus{background:#fff;color:#000}
+  #words span:empty{background:none;border:1px dashed #52525b}
+  .hint{color:#71717a;font-size:13px;margin-bottom:10px}
+  #styles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  #styles button{align-self:start;text-align:center;color:#a1a1aa;font-size:11px;line-height:1.2}
+  #styles canvas{display:block;width:100%;aspect-ratio:39/28;border-radius:10px;border:2px solid transparent;margin-bottom:4px;
+    background:linear-gradient(135deg,#8d7b6c,#4b4f5a)}
+  #styles .on{color:#fff}
+  #styles .on canvas{border-color:#fff}
+  .row{display:flex;align-items:center;gap:12px;margin-top:14px}
+  .row input{flex:1;accent-color:#fff}
+  footer{padding:8px 14px 12px}
+  footer .link{display:block;margin:4px auto 0}
+
+  #done{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:14px}
+  #result{flex:1;min-height:0;max-width:100%;border-radius:14px;background:#000}
+  #done .primary{max-width:420px}
+
+  @media (min-width:760px){
+    .work{flex-direction:row;justify-content:center;gap:12px}
+    .right{max-width:460px;padding-top:0}
+    footer{width:100%;max-width:490px;align-self:center}
+  }
 </style>
-<h1>Субтитри</h1>
-<label class="pick" id="pick">Вибрати відео<input id="file" type="file" accept="video/*"></label>
-<div id="status"></div>
-<progress id="bar" max="1" value="0" hidden></progress>
-<div id="edit" hidden>
-  <p style="margin-top:16px">Перевір слова. Якщо щось не так, виправ. Порожнє поле прибирає субтитр.</p>
-  <div id="words"></div>
-  <button id="go">Накласти субтитри</button>
-</div>
-<video class="preview" id="preview" controls playsinline hidden></video>
-<button id="save" hidden>Зберегти відео</button>
+<main>
+  <section id="start">
+    <h1>Субтитри</h1>
+    <p id="intro">Вибери відео, і я підпишу все, що в ньому кажуть.</p>
+    <label class="primary" id="pick">Вибрати відео<input id="file" type="file" accept="video/*"></label>
+  </section>
+
+  <section id="editor" hidden>
+    <header><label class="link" for="file">Інше відео</label></header>
+    <div class="work">
+      <div class="left">
+        <div id="stage">
+          <video id="video" playsinline preload="auto"></video>
+          <canvas id="overlay"></canvas>
+          <div id="playicon"></div>
+          <div id="busy" hidden><div id="percent">0%</div><div id="bar"><i></i></div><p>Не закривай сторінку</p></div>
+        </div>
+        <input id="seek" type="range" min="0" max="1" step="0.001" value="0" aria-label="Перемотка">
+      </div>
+      <div class="right">
+        <nav><button data-tab="textTab" class="on">Слова</button><button data-tab="styleTab">Стиль</button></nav>
+        <div class="panel" id="textTab">
+          <div id="status"></div>
+          <button id="retry" hidden>Спробувати ще раз</button>
+          <div id="words"></div>
+        </div>
+        <div class="panel" id="styleTab" hidden>
+          <p class="hint">Щоб змінити місце, перетягни субтитр прямо на відео.</p>
+          <div id="styles"></div>
+          <div class="row">Розмір<input id="size" type="range" min="40" max="120" step="2"></div>
+        </div>
+      </div>
+    </div>
+    <footer><button class="primary" id="go" disabled>Накласти субтитри</button></footer>
+  </section>
+
+  <section id="done" hidden>
+    <video id="result" controls playsinline></video>
+    <button class="primary" id="save">Зберегти відео</button>
+    <button class="link" id="back">Повернутися до редагування</button>
+  </section>
+</main>
 <script type="module">
 import {Input,Output,Conversion,ALL_FORMATS,BlobSource,BufferTarget,Mp4OutputFormat,canEncodeVideo} from './mediabunny.min.mjs';
 const API='https://subs.204.168.166.38.sslip.io/transcribe';
@@ -41,7 +126,7 @@ const status=t=>$('status').textContent=t;
 const fromLink=new URLSearchParams(location.hash.slice(1)).get('k');
 if(fromLink)localStorage.setItem('subsKey',fromLink);
 const KEY=fromLink||localStorage.getItem('subsKey');
-if(!KEY){$('pick').hidden=true;status('Відкрий сторінку за посиланням, яке тобі надіслали.');}
+if(!KEY){$('pick').hidden=true;$('intro').textContent='Відкрий сторінку за посиланням, яке тобі надіслали.';}
 
 const openInput=file=>new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
 
@@ -91,9 +176,42 @@ const seek=(v,t)=>new Promise(ok=>{
   v.currentTime=t;
 });
 
-async function render(file,caps,onProgress){
-  const font=new FontFace('TikTok Sans','url(TikTokSans.ttf)',{weight:'300 900'});
-  document.fonts.add(await font.load());
+// ---- captions look: the preview and the saved video use this same function ----
+const STYLES={
+  classic:{name:'Класика',weight:700,fill:'#fff',stroke:'#000'},
+  yellow:{name:'Жовтий',weight:800,fill:'#ffe135',stroke:'#000'},
+  white:{name:'Біла плашка',weight:700,fill:'#000',box:'#fff'},
+  black:{name:'Чорна плашка',weight:700,fill:'#fff',box:'#000'},
+  soft:{name:'Тінь',weight:700,fill:'#fff',shadow:true},
+};
+const DEFAULTS={style:'classic',size:64,x:0.5,y:0.805};
+let look={...DEFAULTS};
+try{look={...DEFAULTS,...JSON.parse(localStorage.getItem('subsLook'))};}catch{}
+if(!STYLES[look.style])look.style='classic';
+const remember=()=>localStorage.setItem('subsLook',JSON.stringify(look));
+const fontReady=new FontFace('TikTok Sans','url(TikTokSans.ttf)',{weight:'300 900'}).load().then(f=>document.fonts.add(f));
+
+function drawCaption(ctx,W,H,text,l){
+  const s=STYLES[l.style],unit=Math.min(W,H)/1080;
+  const font=px=>ctx.font=`${s.weight} ${px}px "TikTok Sans"`;
+  let px=l.size*unit;font(px);
+  const wide=ctx.measureText(text).width;
+  if(wide>W*0.88)font(px*=W*0.88/wide);
+  const w=ctx.measureText(text).width+px*0.6,h=px*1.45;
+  const x=Math.min(Math.max(l.x*W,w/2),W-w/2),y=Math.min(Math.max(l.y*H,h/2),H-h/2);
+  ctx.save();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  if(s.box){ctx.fillStyle=s.box;ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,px*0.28);ctx.fill();}
+  if(s.stroke){ctx.lineWidth=px*0.156;ctx.strokeStyle=s.stroke;ctx.strokeText(text,x,y);}
+  if(s.shadow){ctx.shadowColor='#000c';ctx.shadowBlur=px*0.22;ctx.shadowOffsetY=px*0.06;}
+  ctx.fillStyle=s.fill;ctx.fillText(text,x,y);
+  ctx.restore();
+  return {x,y,w,h};
+}
+const captionAt=(caps,t)=>caps.find(c=>t+0.001>=c.start&&t+0.001<c.end);
+
+async function render(file,caps,l,onProgress){
+  await fontReady;
   const input=openInput(file);
   const track=await input.getPrimaryVideoTrack();
   const sw=await track.getDisplayWidth(),sh=await track.getDisplayHeight();
@@ -114,16 +232,8 @@ async function render(file,caps,onProgress){
       process:async sample=>{
         if(player){await seek(player,sample.timestamp+0.005);ctx.drawImage(player,0,0,W,H);}
         else sample.draw(ctx,0,0,W,H);
-        const t=sample.timestamp+0.001,c=caps.find(c=>t>=c.start&&t<c.end);
-        if(c&&c.text){
-          const font=px=>ctx.font=`700 ${px}px "TikTok Sans"`;
-          let px=64*unit;font(px);
-          const wide=ctx.measureText(c.text).width;
-          if(wide>W*0.9)font(px*=W*0.9/wide);
-          ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-          ctx.lineWidth=px*0.156;ctx.strokeStyle='#000';ctx.fillStyle='#fff';
-          ctx.strokeText(c.text,W/2,H*0.805);ctx.fillText(c.text,W/2,H*0.805);
-        }
+        const c=captionAt(caps,sample.timestamp);
+        if(c&&c.text)drawCaption(ctx,W,H,c.text,l);
         return canvas;
       }}});
     if(!conversion.isValid||conversion.discardedTracks.length)throw new Error('Це відео не вдається обробити');
@@ -135,43 +245,142 @@ async function render(file,caps,onProgress){
   return new Blob([output.target.buffer],{type:'video/mp4'});
 }
 
-let file,caps,result,busy=false;
-async function work(fn){
-  busy=true;$('file').disabled=$('go').disabled=true;
-  let lock;try{lock=await navigator.wakeLock?.request('screen');}catch{}
-  try{await fn();}
-  catch(e){console.error(e);status('Не вийшло: '+(e.message||e));}
-  finally{busy=false;lock?.release();$('file').disabled=$('go').disabled=false;$('bar').hidden=true;}
+// ---- interface ----
+const video=$('video'),overlay=$('overlay'),octx=overlay.getContext('2d');
+let file,caps=[],result,busy=false,job=0,box=null,drag=null;
+
+const show=id=>['start','editor','done'].forEach(s=>$(s).hidden=s!==id);
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(o=>o.classList.toggle('on',o===b));
+  $('textTab').hidden=b.dataset.tab!=='textTab';$('styleTab').hidden=b.dataset.tab!=='styleTab';
+  paint();
+});
+
+// largest box with the video's shape that fits the space
+function fit(){
+  if(!video.videoWidth)return;
+  const wide=innerWidth>=760;
+  const maxW=Math.min(innerWidth-28,wide?420:520),maxH=wide?innerHeight*0.72:Math.max(220,Math.min(innerHeight*0.46,innerHeight-390));
+  const k=Math.min(maxW/video.videoWidth,maxH/video.videoHeight);
+  $('stage').style.width=video.videoWidth*k+'px';$('stage').style.height=video.videoHeight*k+'px';
+  const r=Math.min(1,1080/Math.min(video.videoWidth,video.videoHeight));
+  overlay.width=Math.round(video.videoWidth*r);overlay.height=Math.round(video.videoHeight*r);
+  paint();
 }
-addEventListener('beforeunload',e=>{if(busy)e.preventDefault();});
+addEventListener('resize',fit);
 
-$('file').onchange=()=>work(async()=>{
-  file=$('file').files[0];if(!file)return;
-  $('edit').hidden=$('preview').hidden=$('save').hidden=true;
-  status('Розпізнаю слова…');
-  caps=captions(await transcribe(file));
-  if(!caps.length)throw new Error('У відео не чути слів');
-  $('words').replaceChildren(...caps.map(c=>{
-    const i=document.createElement('input');i.value=c.text;i.oninput=()=>c.text=i.value.trim();return i;
+function paint(){
+  octx.clearRect(0,0,overlay.width,overlay.height);
+  box=null;
+  const t=video.currentTime,current=captionAt(caps,t);
+  // on the style tab keep a sample on screen so there is something to drag
+  const text=current?.text||(!$('styleTab').hidden?(caps.find(c=>c.text)?.text||'субтитри'):'');
+  if(text)box=drawCaption(octx,overlay.width,overlay.height,text,look);
+  [...$('words').children].forEach((el,i)=>el.classList.toggle('now',caps[i]===current));
+  $('seek').value=video.duration?t/video.duration:0;
+}
+function loop(){paint();if(!video.paused)requestAnimationFrame(loop);}
+video.onplay=()=>{$('playicon').hidden=true;loop();};
+video.onpause=()=>{$('playicon').hidden=false;paint();};
+video.onseeked=video.ontimeupdate=paint;
+video.onloadedmetadata=()=>{video.currentTime=0.001;fit();};
+$('seek').oninput=()=>{video.currentTime=$('seek').value*(video.duration||0);};
+
+// tap the video to play or pause, drag the caption to move it
+overlay.onpointerdown=e=>{
+  const r=overlay.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  const hit=box&&Math.abs(x*overlay.width-box.x)<box.w/2+40&&Math.abs(y*overlay.height-box.y)<box.h/2+60;
+  drag={hit,moved:false,sx:e.clientX,sy:e.clientY,dx:hit?box.x/overlay.width-x:0,dy:hit?box.y/overlay.height-y:0};
+  overlay.setPointerCapture(e.pointerId);
+};
+overlay.onpointermove=e=>{
+  if(!drag?.hit)return;
+  if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<6&&!drag.moved)return;
+  drag.moved=true;
+  const r=overlay.getBoundingClientRect(),clamp=v=>Math.min(0.97,Math.max(0.03,v));
+  look.x=clamp((e.clientX-r.left)/r.width+drag.dx);look.y=clamp((e.clientY-r.top)/r.height+drag.dy);
+  if(Math.abs(look.x-0.5)<0.035)look.x=0.5;
+  paint();
+};
+overlay.onpointerup=()=>{
+  if(drag?.moved)remember();
+  else if(drag&&!busy)video.paused?video.play():video.pause();
+  drag=null;
+};
+overlay.onpointercancel=()=>drag=null;
+
+function styleButtons(){
+  $('styles').replaceChildren(...Object.entries(STYLES).map(([id,s])=>{
+    const b=document.createElement('button'),c=document.createElement('canvas');
+    c.width=234;c.height=168;
+    drawCaption(c.getContext('2d'),c.width,c.height,'Привіт',{style:id,size:340,x:0.5,y:0.5});
+    b.append(c,s.name);b.classList.toggle('on',look.style===id);
+    b.onclick=()=>{look.style=id;remember();[...$('styles').children].forEach(o=>o.classList.toggle('on',o===b));paint();};
+    return b;
   }));
-  $('edit').hidden=false;status('');
-});
+}
+fontReady.then(()=>{styleButtons();paint();});
+$('size').value=look.size;
+$('size').oninput=()=>{look.size=+$('size').value;remember();paint();};
 
-$('go').onclick=()=>work(async()=>{
-  $('preview').hidden=$('save').hidden=true;
-  $('bar').hidden=false;$('bar').value=0;
-  $('status').scrollIntoView({behavior:'smooth',block:'center'});
-  status('Накладаю субтитри. Це кілька хвилин, не закривай сторінку.');
-  const blob=await render(file,caps,p=>{$('bar').value=p;status('Накладаю субтитри: '+Math.round(p*100)+'%. Не закривай сторінку.');});
-  result=new File([blob],(file.name.replace(/\.\w+$/,'')||'video')+'_subs.mp4',{type:'video/mp4'});
-  $('preview').src=URL.createObjectURL(result);
-  $('preview').hidden=$('save').hidden=false;
-  status('Готово');
-});
+function wordChips(){
+  $('words').replaceChildren(...caps.map(c=>{
+    const el=document.createElement('span');
+    el.contentEditable='true';el.spellcheck=false;el.textContent=c.text;
+    el.onfocus=()=>{video.pause();video.currentTime=c.start+0.01;};
+    el.oninput=()=>{c.text=el.textContent.trim();paint();};
+    el.onblur=()=>{el.textContent=c.text;};
+    el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el.blur();}};
+    return el;
+  }));
+}
 
+async function recognise(){
+  const mine=++job,f=file;
+  $('retry').hidden=true;$('go').disabled=true;status('Розпізнаю слова…');
+  try{
+    const found=captions(await transcribe(f));
+    if(mine!==job)return;
+    if(!found.length)throw new Error('У відео не чути слів');
+    caps=found;wordChips();status('');$('go').disabled=false;paint();
+  }catch(e){
+    if(mine!==job)return;
+    console.error(e);status('Не вийшло: '+(e.message||e));$('retry').hidden=false;
+  }
+}
+$('retry').onclick=recognise;
+
+$('file').onchange=()=>{
+  const f=$('file').files[0];$('file').value='';
+  if(!f||busy)return;
+  file=f;caps=[];wordChips();
+  URL.revokeObjectURL(video.src);video.src=URL.createObjectURL(f);
+  $('playicon').hidden=false;
+  show('editor');recognise();
+};
+
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault();});
+const progress=p=>{$('percent').textContent=Math.round(p*100)+'%';$('bar').firstChild.style.width=p*100+'%';};
+
+$('go').onclick=async()=>{
+  busy=true;video.pause();progress(0);
+  $('busy').hidden=false;$('playicon').hidden=true;$('go').disabled=true;status('');
+  let lock;try{lock=await navigator.wakeLock?.request('screen');}catch{}
+  try{
+    const blob=await render(file,caps,{...look},progress);
+    result=new File([blob],(file.name.replace(/\.\w+$/,'')||'video')+'_subs.mp4',{type:'video/mp4'});
+    URL.revokeObjectURL($('result').src);$('result').src=URL.createObjectURL(result);
+    show('done');
+  }catch(e){
+    console.error(e);status('Не вийшло: '+(e.message||e));document.querySelector('nav button').click();
+  }finally{
+    busy=false;lock?.release();$('busy').hidden=true;$('playicon').hidden=false;$('go').disabled=false;
+  }
+};
+$('back').onclick=()=>{$('result').pause();show('editor');fit();};
 $('save').onclick=async()=>{
   if(navigator.canShare?.({files:[result]})){try{await navigator.share({files:[result]});return;}catch(e){if(e.name==='AbortError')return;}}
-  const a=document.createElement('a');a.href=$('preview').src;a.download=result.name;a.click();
+  const a=document.createElement('a');a.href=$('result').src;a.download=result.name;a.click();
 };
 </script>
 </html>
